@@ -12,6 +12,7 @@
     } catch (error) {}
   </script>
   <link rel="stylesheet" href="styles.css?v=20260828-3">
+  <link rel="stylesheet" href="score.css?v=20261130-6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">跳到正文</a>
@@ -43,6 +44,12 @@
     <div class="mobile-overlay" id="mobile-overlay"></div>
     <section class="main-shell">
       <header class="topbar">
+        <a class="score-brand" href="#/home"><span aria-hidden="true">♩</span>弦上明白</a>
+        <nav class="score-nav" aria-label="练习导航">
+          <a href="#/home" data-route="home">曲目</a>
+          <a href="#/tuner">调音</a>
+          <a href="#/course">旧版课程</a>
+        </nav>
         <button class="icon-button menu-button" id="menu-button" aria-label="打开菜单">☰</button>
         <div class="breadcrumb" id="breadcrumb">学习首页</div>
         <div class="top-actions">
@@ -67,7 +74,9 @@
   <script src="data/lessons-stage8.js?v=20260826-2"></script>
   <script src="data/lessons-stage9.js?v=20260826-2"></script>
   <script src="data/lessons-stage10.js?v=20260828-1"></script>
-  <script src="js/components.js?v=20260828-3"></script>
-  <script src="js/app.js?v=20260828-3"></script>
+  <script src="js/components.js?v=20261130-1"></script>
+  <script src="data/farewell-score.js?v=20261130-1"></script>
+  <script src="js/score.js?v=20261130-6"></script>
+  <script src="js/app.js?v=20261130-5"></script>
 </body>
 </html>

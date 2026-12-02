@@ -155,7 +155,7 @@
   }
 
   // 用快速衰减的基音与泛音模拟拨弦，比单一持续波形更接近吉他的听感。
-  function playPluckedTone(midi, duration = 1.7, volume = .065, delay = 0) {
+  function playPluckedTone(midi, duration = 1.7, volume = .065, delay = 0, output = null) {
     const ctx = getAudioContext();
     if (ctx.state === 'suspended') ctx.resume();
     const start = ctx.currentTime + delay;
@@ -182,11 +182,15 @@
 
     fundamental.connect(filter);
     overtone.connect(overtoneGain).connect(filter);
-    filter.connect(bodyGain).connect(ctx.destination);
+    filter.connect(bodyGain).connect(output || ctx.destination);
     fundamental.start(start);
     overtone.start(start);
     fundamental.stop(start + duration + .03);
     overtone.stop(start + duration + .03);
+    return () => {
+      fundamental.stop();
+      overtone.stop();
+    };
   }
 
   function playClick(accent) {
@@ -782,5 +786,5 @@
     return `<div class="fretboard-wrap"><div class="fretboard">${rows}</div><div class="fret-numbers">${numbers}</div></div>`;
   }
 
-  window.GuitarComponents = { noteNames, flatNames, openMidi, chordData, chordSvg, chordPositions, playChord, playTabSequence, renderFretboard, renderLessonDiagram, playTone, playClick, escapeHtml, noteFromMidi, detectPitch, normalizeGuitarFrequency, refinePitchNear };
+  window.GuitarComponents = { noteNames, flatNames, openMidi, chordData, chordSvg, chordPositions, playChord, playTabSequence, renderFretboard, renderLessonDiagram, playTone, playClick, escapeHtml, noteFromMidi, detectPitch, normalizeGuitarFrequency, refinePitchNear, getAudioContext, playPluckedTone };
 })();

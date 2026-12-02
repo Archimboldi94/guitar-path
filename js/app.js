@@ -1146,6 +1146,7 @@
   }
 
   function startRhythm() {
+    window.ScoreCourse.stop();
     const tick=()=>{
       const beats=document.querySelectorAll('.beat'),strums=document.querySelectorAll('.strum');
       const divisionsPerBeat=rhythmSubdivision===8?2:4;
@@ -1285,12 +1286,19 @@
 
   function navigate() {
     const [route,param] = routeParts();
+    window.ScoreCourse.unmount();
     if (route !== 'tuner') stopTuner(false);
     closeRhythmPlayer();
     document.body.classList.remove('nav-open');
-    setActiveNav(route==='lesson'?'course':route);
-    ({home:renderHome,course:renderCourse,lesson:()=>renderLesson(param),fretboard:renderFretboard,chords:renderChords,rhythm:renderRhythm,tuner:renderTuner,map:renderMap,practice:()=>renderPractice(),glossary:renderGlossary}[route] || renderNotFound)();
-    window.scrollTo(0,0);
+    const isScorePage = route === 'home' || (route === 'score' && window.ScoreCourse.hasSong(param));
+    document.body.classList.toggle('score-edition', isScorePage);
+    setActiveNav(route === 'lesson' ? 'course' : route === 'score' ? 'home' : route);
+    if (isScorePage) {
+      window.ScoreCourse.mount(main, route === 'score' ? param : null, () => { if (rhythmTimer) pauseRhythm(); });
+    } else {
+      ({'legacy-home':renderHome,course:renderCourse,lesson:()=>renderLesson(param),fretboard:renderFretboard,chords:renderChords,rhythm:renderRhythm,tuner:renderTuner,map:renderMap,practice:()=>renderPractice(),glossary:renderGlossary}[route] || renderNotFound)();
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }
 
   const themeToggle = document.getElementById('theme-toggle');
@@ -1314,6 +1322,10 @@
   });
 
   document.getElementById('menu-button').addEventListener('click',()=>document.body.classList.add('nav-open'));
+  document.querySelector('.skip-link').addEventListener('click', event => {
+    event.preventDefault();
+    main.focus();
+  });
   document.getElementById('close-nav').addEventListener('click',()=>document.body.classList.remove('nav-open'));
   document.getElementById('mobile-overlay').addEventListener('click',()=>document.body.classList.remove('nav-open'));
   document.getElementById('focus-button').addEventListener('click',()=>{document.body.classList.toggle('focus-mode');showToast(document.body.classList.contains('focus-mode')?'已进入专注阅读，按 Esc 退出':'已退出专注阅读');});
