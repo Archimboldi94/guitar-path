@@ -48,35 +48,21 @@
       bars: theme
     },
     farewell: window.FarewellScore,
-    'ordinary-road': {
-      title: '平凡之路', credit: '朴树 · 四和弦伴奏预练', key: 'G', tempo: 60,
-      focus: '用 Em、C、G、D 练拨弦与扫弦',
-      intro: '按上方的和弦图，照六线谱上的 × 拨弦。先一拍拨一下，再练一拍拨两下。',
-      source: 'https://www.jitapai.com/202246495.html',
-      sourceLabel: '看歌曲完整六线谱 · 山山吉他编配',
-      practice: [
-        ['先练四拍拨弦', '选 48 BPM 和第 1–4 小节，开循环。先拨低音，再拨 3、2、3 弦，第四拍弹完才换和弦。'],
-        ['把一拍分成两下', '练第 5–8 小节，边弹边数「1 和 2 和 3 和 4 和」。每条横梁连着同一拍里的两个音。'],
-        ['再练低音加下扫', '第 9–12 小节交替拨低音和向下扫。能稳住拍子后，打开完整弹唱谱，从主歌开始跟唱。']
-      ],
-      chordLoop: ['Em', 'C', 'G', 'D'],
-      sections: [
-        { title: '四拍拨弦', hint: '每拍拨一根弦，先找低音。', step: 1, strings: ['bass', 3, 2, 3] },
-        { title: '八分分解', hint: '每拍拨两根弦，带横梁的两下落在同一拍。', step: .5, strings: ['bass', 3, 2, 3, 1, 3, 2, 3] },
-        { title: '低音加下扫', hint: '先拨低音，再从标出的低音弦扫到 1 弦。', step: 1, strings: ['bass', 'strum', 'bass', 'strum'] }
-      ]
-    }
+    'ordinary-road': window.OrdinaryRoadScore
   };
   const songIds = Object.keys(songs);
 
   function buildScore(song) {
-    if (song.chordLoop) return song.sections.flatMap(section => song.chordLoop.map(chord => {
-      const bass = 6 - chords[chord].frets.findIndex(fret => fret >= 0);
-      const accompaniment = section.strings.map((action, index) => ({
-        chord, beat: index * section.step, beats: section.step, strum: action === 'strum',
-        string: typeof action === 'number' ? action : bass
-      }));
-      return { first: chord, second: chord, notes: accompaniment, accompaniment, section };
+    if (song.chordLoop) return song.sections.flatMap(section => (section.bars || song.chordLoop).map(harmony => {
+      const [first, second = first] = harmony.split(' ');
+      const accompaniment = section.strings.map((action, index) => {
+        // 同小节的第二个和弦从第 3 拍开始，谱面和试听都采用它的低音弦。
+        const beat = index * section.step;
+        const chord = beat < 2 ? first : second;
+        const bass = 6 - chords[chord].frets.findIndex(fret => fret >= 0);
+        return { chord, beat, beats: section.step, strum: action === 'strum', string: typeof action === 'number' ? action : bass };
+      });
+      return { first, second, notes: accompaniment, accompaniment, section };
     }));
     return song.bars.map(([harmony, melody, lyrics]) => {
       const [first, second = first] = harmony.split(' ');
@@ -124,7 +110,17 @@
     </button>`;
   }
 
-  function fullNotation(song, score) {
+  function scoreSections(song) {
+    let start = 0;
+    return song.sections.map(section => {
+      const size = (section.bars || song.chordLoop).length;
+      const group = { ...section, start, size };
+      start += size;
+      return group;
+    });
+  }
+
+  function fullNotation(song, score, sections) {
     function renderBar({ first, second, notes, accompaniment, section }, barIndex) {
       return `<div class="hybrid-bar" data-bar="${barIndex}" role="group" aria-label="第 ${barIndex + 1} 小节">
         <div class="hybrid-chords"><span class="hybrid-bar-number" aria-hidden="true">${barIndex + 1}</span>${chordDiagram(first)}${first !== second ? chordDiagram(second) : ''}</div>
@@ -149,34 +145,42 @@
         </div>
       </div>`;
     }
-    const grid = content => `<div class="score-hybrid${song.chordLoop ? ' score-hybrid-chords' : ''}" data-score-mode="backing" aria-label="${song.title}${song.chordLoop ? '四和弦伴奏预练' : '，吉他六线谱、简谱与歌词'}">${content}</div>`;
+    const grid = content => `<div class="score-hybrid${song.chordLoop ? ' score-hybrid-chords' : ''}" data-score-mode="backing" aria-label="${song.title}${song.chordLoop ? '，简化伴奏六线谱' : '，吉他六线谱、简谱与歌词'}">${content}</div>`;
     if (!song.chordLoop) return grid(score.map(renderBar).join(''));
-    const size = song.chordLoop.length;
-    return song.sections.map((section, i) => {
-      const start = i * size;
-      return `<section class="score-drill" aria-label="${section.title}">
-        <header><div><h3>${section.title}</h3><p>${section.hint}</p></div><button class="score-drill-loop" type="button" data-practice-range="${start}:${size}">循环 ${start + 1}–${start + size} 小节</button></header>
+    const group = ({ title, hint, start, size }) => `<section class="score-drill" aria-label="${title}">
+      <header><div><h3>${title}</h3><p>${hint}</p></div><button class="score-drill-loop" type="button" data-practice-range="${start}:${size}" aria-label="循环 ${title}，第 ${start + 1}–${start + size} 小节">循环这一段</button></header>
+      <details class="score-arrangement-bars" data-section-range="${start}:${size}" ${start === 0 ? 'open' : ''}>
+        <summary>第 ${start + 1}–${start + size} 小节</summary>
         ${grid(score.slice(start, start + size).map((bar, index) => renderBar(bar, start + index)).join(''))}
-      </section>`;
-    }).join('');
+      </details>
+    </section>`;
+    return `${sections.filter(section => !section.drill).map(group).join('')}
+      <details class="score-extra-drills"><summary>基础预练 · 拨弦、分解、扫弦</summary>
+        ${sections.filter(section => section.drill).map(group).join('')}
+      </details>`;
   }
 
   function sheet(song, score, isLesson) {
+    const sections = song.chordLoop ? scoreSections(song) : [];
+    const songLength = song.chordLoop ? sections.reduce((count, { drill, size }) => count + (drill ? 0 : size), 0) : score.length;
+    const rangeOptions = song.chordLoop
+      ? `<option value="0:${songLength}">从前奏到尾声</option>${[false, true].map(drill => `<optgroup label="${drill ? '基础预练' : '曲目段落'}">${sections.filter(section => Boolean(section.drill) === drill).map(({ title, start, size }) => `<option value="${start}:${size}">${title} ${start + 1}–${start + size}</option>`).join('')}</optgroup>`).join('')}`
+      : `<option value="all">全曲</option>${Array.from({length: Math.ceil(score.length / 2)}, (_, i) => `<option value="${i * 2}">${i * 2 + 1}–${Math.min(i * 2 + 2, score.length)}</option>`).join('')}`;
     return `<section class="score-sheet ${isLesson ? 'score-sheet-full' : 'score-sheet-sample'}" aria-label="${song.title}琴谱">
       <header class="score-sheet-head">
-        <div><h2>${song.title}</h2><p>${song.credit} · ${isLesson ? `1=${song.key} · ${score.length} 小节` : '入门编配'}</p></div>
+        <div><h2>${song.title}</h2><p>${song.credit} · ${isLesson ? `${song.chordLoop ? `${song.key} 调指法` : `1=${song.key}`} · ${songLength} 小节` : '入门编配'}</p></div>
         <span class="score-time" aria-label="4/4 拍"><span>4</span><span>4</span></span>
       </header>
       ${isLesson ? `<div class="score-toolbar">
         ${song.chordLoop ? '' : '<div class="score-segments" role="group" aria-label="六线谱模式"><button type="button" data-mode="backing" aria-pressed="true">伴奏谱</button><button type="button" data-mode="melody" aria-pressed="false">旋律谱</button></div>'}
         <button class="score-primary" type="button" data-play>▶ 播放伴奏</button>
-        <div class="score-range"><label for="score-speed">速度</label><select id="score-speed" data-tempo><option value="${song.tempo}">${song.tempo} BPM</option><option value="48">48 BPM</option></select></div>
-        <div class="score-range"><label for="score-range">小节</label><select id="score-range" data-range><option value="all">${song.chordLoop ? `全部 ${score.length} 小节` : '全曲'}</option>${song.chordLoop ? song.sections.map((section, i) => `<option value="${i * song.chordLoop.length}:${song.chordLoop.length}">${section.title}</option>`).join('') : ''}${Array.from({length: Math.ceil(score.length / 2)}, (_, i) => `<option value="${i * 2}">${i * 2 + 1}–${Math.min(i * 2 + 2, score.length)}</option>`).join('')}</select></div>
+        <div class="score-range"><label for="score-speed">速度</label><select id="score-speed" data-tempo><option value="${song.tempo}">${song.tempo} BPM</option><option value="48">48 BPM</option>${song.chordLoop ? '<option value="84">84 BPM</option>' : ''}</select></div>
+        <div class="score-range"><label for="score-range">${song.chordLoop ? '段落' : '小节'}</label><select id="score-range" data-range>${rangeOptions}</select></div>
         <button class="score-loop" type="button" data-loop aria-pressed="false"><span aria-hidden="true">↻</span> 循环</button>
       </div>` : ''}
-      ${isLesson ? `<p class="hybrid-legend" data-legend>${song.chordLoop ? '上方指法图看左手。六线谱的 × 表示拨这根弦，↓ 表示向下扫，下面一行用来数拍。' : backingHint}</p>${fullNotation(song, score)}` : musicSheet(score)}
+      ${isLesson ? `<p class="hybrid-legend" data-legend>${song.chordLoop ? '看上方和弦图按弦。六线谱的 × 是拨弦，↓ 是下扫。同一小节有两张和弦图，就在第 3 拍换和弦。点击小节标题展开谱面。' : backingHint}</p>${fullNotation(song, score, sections)}` : musicSheet(score)}
       <div class="score-sheet-foot">
-        ${song.chordLoop ? `<span>点和弦图听单个和弦。</span><a class="score-external" href="${song.source}" target="_blank" rel="noopener noreferrer">${song.sourceLabel} ↗</a>` : isLesson ? `<span>${song.lyricsCredit} 点简谱数字可单听旋律音，点和弦图可试听和弦。</span>` : '<span>前两小节 · 六线谱</span><button class="score-listen" type="button" data-play>▶ 试听</button>'}
+        ${song.chordLoop ? '<span>点和弦图试听。这是简化伴奏，不含原唱旋律和歌词。</span>' : isLesson ? `<span>${song.lyricsCredit} 点简谱数字可单听旋律音，点和弦图可试听和弦。</span>` : '<span>前两小节 · 六线谱</span><button class="score-listen" type="button" data-play>▶ 试听</button>'}
       </div>
       <p class="score-audio-status" data-audio-status role="status"></p>
     </section>`;
@@ -207,15 +211,15 @@
     return `<div class="score-wrap score-lesson">
       <header class="score-lesson-intro">
         <div class="score-lesson-meta"><a href="#/home">‹ 返回曲目</a><span>第 ${number} 节</span></div>
-        <h1>《${song.title}》${song.chordLoop ? '伴奏练习' : '吉他弹唱谱'}</h1>
+        <h1>《${song.title}》${song.chordLoop ? '简化伴奏谱' : '吉他弹唱谱'}</h1>
         <p>${song.intro}</p>
-        ${song.chordLoop ? `<p class="score-song-reference"><a class="score-external" href="${song.source}" target="_blank" rel="noopener noreferrer">${song.sourceLabel} ↗</a></p>` : ''}
       </header>
       ${sheet(song, score, true)}
       <section class="score-instructions" aria-labelledby="score-practice-title">
         <h2 id="score-practice-title">照着谱练三遍</h2>
         <ol>${song.practice.map(([title, detail]) => `<li><strong>${title}</strong><p>${detail}</p></li>`).join('')}</ol>
-        ${song.chordLoop ? '<details><summary>每个和弦从哪根弦开始扫？</summary><p>Em 和 G 从 6 弦扫到 1 弦，C 从 5 弦扫到 1 弦，D 从 4 弦扫到 1 弦。和弦图上方的叉号表示该弦不弹。</p></details>' : `<details><summary>六线谱上的数字怎么读</summary><p>最上面的线是最细的 1 弦，往下依次到最粗的 6 弦。数字写在哪根线上就拨哪根弦。0 表示空弦，其他数字表示要按的品位。</p></details>
+        ${song.chordLoop ? `<details><summary>每个和弦从哪根弦开始扫？</summary><p>Em 和 G 从 6 弦扫到 1 弦，C 从 5 弦扫到 1 弦，D 从 4 弦扫到 1 弦。和弦图上方的叉号表示该弦不弹。</p></details>
+        <p class="score-source">参考：<a href="${song.harmonySource}" target="_blank" rel="noopener noreferrer">歌曲和弦与弹法</a> · <a href="${song.source}" target="_blank" rel="noopener noreferrer">${song.sourceLabel}</a></p>` : `<details><summary>六线谱上的数字怎么读</summary><p>最上面的线是最细的 1 弦，往下依次到最粗的 6 弦。数字写在哪根线上就拨哪根弦。0 表示空弦，其他数字表示要按的品位。</p></details>
         <p class="score-source"><a href="${song.source}" target="_blank" rel="noopener noreferrer">${song.sourceLabel}</a></p>`}
       </section>
     </div>`;
@@ -272,11 +276,25 @@
       const button = notesByKey.get(key);
       button?.classList.add('is-sounding');
       if (!button || !isLesson || !run || previousBar === key.split('-')[0]) return;
-      const { top, bottom } = button.closest('[data-bar]').getBoundingClientRect();
+      const bar = button.closest('[data-bar]');
+      revealSection(bar.closest('[data-section-range]'));
+      const { top, bottom } = bar.getBoundingClientRect();
       const toolbarBottom = root.querySelector('.score-toolbar').getBoundingClientRect().bottom;
       if (top < toolbarBottom || bottom > window.innerHeight - 16) {
         window.scrollTo({ top: window.scrollY + top - toolbarBottom - 14, behavior: 'instant' });
       }
+    }
+
+    function revealSection(section) {
+      if (!section) return;
+      const drills = section.closest('.score-extra-drills');
+      if (drills) drills.open = true;
+      section.open = true;
+    }
+
+    function showRange() {
+      bars.forEach((bar, index) => bar.classList.toggle('is-outside-range', !barInRange(index)));
+      revealSection(root.querySelector(`[data-section-range="${range.value}"]`));
     }
 
     function playHarmony(chord, strum, delay, duration, output, string) {
@@ -431,14 +449,14 @@
     on(range, 'change', () => {
       const playing = Boolean(run);
       stop();
-      bars.forEach((bar, index) => bar.classList.toggle('is-outside-range', !barInRange(index)));
+      showRange();
       if (playing) start();
     });
     root.querySelectorAll('[data-practice-range]').forEach(button => on(button, 'click', () => {
       stop();
       range.value = button.dataset.practiceRange;
       loop.setAttribute('aria-pressed', 'true');
-      bars.forEach((bar, index) => bar.classList.toggle('is-outside-range', !barInRange(index)));
+      showRange();
       start();
     }));
     on(loop, 'click', () => {
@@ -449,6 +467,7 @@
       if (playing) start();
     });
     on(document, 'visibilitychange', () => { if (document.hidden) stop(true); });
+    if (song.chordLoop) showRange();
     stopPlayer = () => stop();
     return () => { listeners.abort(); stop(); };
   }

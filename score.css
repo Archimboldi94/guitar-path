@@ -207,6 +207,9 @@
 .score-drill p { margin: 1px 0 0; color: var(--sheet-muted); font-size: 13px; }
 .score-drill-loop { padding: 7px 10px; min-height: 36px; border: 1px solid var(--sheet-rule); border-radius: 4px; background: var(--sheet-paper); color: var(--sheet-blue); font-size: 13px; cursor: pointer; }
 .score-drill-loop:hover { background: var(--sheet-blue-bg); }
+.score-arrangement-bars > summary, .score-extra-drills > summary { padding: 10px 2px; color: var(--sheet-blue); cursor: pointer; font-size: 14px; }
+.score-arrangement-bars > summary:hover, .score-extra-drills > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.score-extra-drills { margin-top: 22px; border-top: 1px solid var(--sheet-rule); }
 .score-hybrid-chords { margin-top: 10px; }
 .score-hybrid-chords .hybrid-count { display: none; }
 .score-hybrid-chords .hybrid-chords { min-height: 100px; }
@@ -218,8 +221,6 @@
 .hybrid-note.hybrid-chord-beat { grid-row: 1 / 9; z-index: 0; pointer-events: none; }
 .hybrid-chord-beat > span { top: calc(var(--tab-height) + 21px); color: var(--sheet-muted); font-size: 14px; }
 .hybrid-chord-beat.is-sounding > span { color: var(--sheet-blue); font-weight: 750; }
-.score-external { color: var(--sheet-blue); text-decoration: underline; text-underline-offset: 3px; }
-.score-song-reference { margin-top: -10px; font-size: 14px; }
 
 @media (max-width: 920px) {
   .score-hybrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
